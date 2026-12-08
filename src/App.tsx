@@ -13,6 +13,16 @@ const gallery = [
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const [galleryItems, setGalleryItems] = useState<Array<{id:number,title:string,caption:string,filename:string,category:string}>>([])
+  const [adminOpen, setAdminOpen] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [token, setToken] = useState('')
+  const [uploadTitle, setUploadTitle] = useState('')
+  const [uploadCaption, setUploadCaption] = useState('')
+  const [uploadCategory, setUploadCategory] = useState('Lifestyle')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadMessage, setUploadMessage] = useState('')
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
@@ -20,9 +30,41 @@ function App() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  useEffect(() => {
+    fetch('https://wadley-eugene-api.onrender.com/api/gallery')
+      .then(response => response.ok ? response.json() : [])
+      .then(items => setGalleryItems(items))
+      .catch(() => setGalleryItems([]))
+  }, [])
+
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
     setMenuOpen(false)
+  }
+
+  const loginAdmin = async () => {
+    setUploadMessage('Signing in...')
+    const response = await fetch('https://wadley-eugene-api.onrender.com/api/admin/login', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({username,password}),
+    })
+    if (!response.ok) { setUploadMessage('Incorrect administrator credentials.'); return }
+    const data = await response.json(); setToken(data.token); setUploadMessage('Signed in. Choose pictures to upload.')
+  }
+
+  const uploadPicture = async () => {
+    if (!token) { setUploadMessage('Sign in first.'); return }
+    if (!uploadFile) { setUploadMessage('Choose a picture first.'); return }
+    const form = new FormData()
+    form.append('file', uploadFile)
+    const params = new URLSearchParams({title:uploadTitle || 'Personal photo', category:uploadCategory, caption:uploadCaption})
+    const response = await fetch(`https://wadley-eugene-api.onrender.com/api/admin/gallery?${params}`, {
+      method:'POST', headers:{Authorization:`Bearer ${token}`}, body:form,
+    })
+    if (!response.ok) { setUploadMessage('Upload failed.'); return }
+    setUploadMessage('Picture uploaded successfully.')
+    const fresh = await fetch('https://wadley-eugene-api.onrender.com/api/gallery').then(r => r.json())
+    setGalleryItems(fresh); setUploadFile(null); setUploadTitle(''); setUploadCaption('')
   }
 
   return (
@@ -78,7 +120,9 @@ function App() {
         <section className="section life-section" id="life">
           <div className="section-label"><span>03</span> My Life</div>
           <div className="section-heading"><h2>Beyond <em>the code</em></h2><p>Interests, moments, and the things that inspire me.</p></div>
-          <div className="gallery-grid">{gallery.map(({ title, icon: Icon, caption }, i) => <article className={`gallery-card card-${i + 1}`} key={title}><div className="gallery-icon"><Icon size={42} /></div><div className="gallery-meta"><span>0{i + 1}</span><h3>{title}</h3><p>{caption}</p></div></article>)}</div>
+          <div className="gallery-grid">{galleryItems.length ? galleryItems.map((item, i) => <article className={`gallery-card card-${i % 4 + 1}`} key={item.id} style={{backgroundImage:`linear-gradient(180deg,transparent 35%,rgba(9,10,10,.95)),url(https://wadley-eugene-api.onrender.com/api/media/${encodeURIComponent(item.filename)})`,backgroundSize:'cover',backgroundPosition:'center'}}><div className="gallery-meta"><span>{item.category}</span><h3>{item.title}</h3><p>{item.caption}</p></div></article>) : gallery.map(({ title, icon: Icon, caption }, i) => <article className={`gallery-card card-${i + 1}`} key={title}><div className="gallery-icon"><Icon size={42} /></div><div className="gallery-meta"><span>0{i + 1}</span><h3>{title}</h3><p>{caption}</p></div></article>)}</div>
+          <button className="text-button gallery-admin-toggle" onClick={() => setAdminOpen(!adminOpen)}>Private photo uploader <ArrowRight size={16}/></button>
+          {adminOpen && <div className="gallery-admin"><div className="admin-login"><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Administrator username"/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Administrator password"/><button className="primary-button" onClick={loginAdmin}>Sign in</button></div><div className="admin-upload"><input value={uploadTitle} onChange={e=>setUploadTitle(e.target.value)} placeholder="Photo title"/><input value={uploadCaption} onChange={e=>setUploadCaption(e.target.value)} placeholder="Caption"/><select value={uploadCategory} onChange={e=>setUploadCategory(e.target.value)}>{['Lifestyle','Hobbies','Favorite memories','Cars and automobiles','Technology','Travel','Gaming','Photography','Special moments'].map(v=><option key={v}>{v}</option>)}</select><input type="file" accept="image/*,video/*" onChange={e=>setUploadFile(e.target.files?.[0] || null)}/><button className="primary-button" onClick={uploadPicture}>Upload media</button><p>{uploadMessage}</p></div></div>}
         </section>
 
         <section className="section resume-section" id="resume">
@@ -88,7 +132,7 @@ function App() {
 
         <section className="section loans-section" id="loans">
           <div className="section-label"><span>05</span> Private Tools</div>
-          <div className="loan-card"><div><BriefcaseBusiness /><p className="eyebrow">Administrator only</p><h2>Loan Agreement<br /><em>Manager</em></h2></div><div><p>Create, review, sign, and track personal loan agreements from a protected dashboard.</p><button className="text-button" onClick={() => alert('Administrator sign-in is available in the private dashboard API.')}>Open secure dashboard <ArrowRight size={16}/></button></div></div>
+          <div className="loan-card"><div><BriefcaseBusiness /><p className="eyebrow">Administrator only</p><h2>Loan Agreement<br /><em>Manager</em></h2></div><div><p>Create, review, sign, and track personal loan agreements from a protected dashboard.</p><button className="text-button" onClick={() => window.open('https://wadley-eugene-api.onrender.com/docs', '_blank')}>Open secure dashboard <ArrowRight size={16}/></button></div></div>
         </section>
 
         <section className="section contact-section" id="contact">

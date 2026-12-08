@@ -95,6 +95,11 @@ class Payment(BaseModel):
     payment_date: str
     note: str = ""
 
+class GalleryItem(BaseModel):
+    title: str
+    caption: str = ""
+    category: str = "Lifestyle"
+
 @app.get("/api/health")
 def health(): return {"status":"ok"}
 
@@ -191,3 +196,32 @@ def record_payment(loan_id:int, data:Payment, _:dict=Depends(admin)):
 def payment_history(loan_id:int, _:dict=Depends(admin)):
     c=conn(); rows=c.execute("SELECT * FROM payments WHERE loan_id=? ORDER BY payment_date DESC",(loan_id,)).fetchall(); c.close()
     return [dict(r) for r in rows]
+
+@app.get("/api/gallery")
+def public_gallery():
+    c=conn(); rows=c.execute("SELECT id,title,caption,category,filename,media_type FROM gallery ORDER BY id DESC").fetchall(); c.close()
+    return [dict(r) for r in rows]
+
+@app.get("/api/media/{filename}")
+def media_file(filename: str):
+    path=UPLOADS/os.path.basename(filename)
+    if not path.exists(): raise HTTPException(404,"Media not found")
+    return FileResponse(path)
+
+@app.post("/api/admin/gallery")
+def create_gallery_item(title:str, category:str="Lifestyle", caption:str="", file:UploadFile=File(...), _:dict=Depends(admin)):
+    safe_name=f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{os.path.basename(file.filename or 'photo')}"
+    dest=UPLOADS/safe_name
+    with dest.open("wb") as f: f.write(file.file.read())
+    media_type=file.content_type or "image"
+    c=conn(); cur=c.execute("INSERT INTO gallery(title,caption,category,filename,media_type) VALUES(?,?,?,?,?)",(title,caption,category,safe_name,media_type)); c.commit(); item_id=cur.lastrowid; c.close()
+    return {"id":item_id,"filename":safe_name,"url":f"/api/admin/files/{safe_name}"}
+
+@app.delete("/api/admin/gallery/{item_id}")
+def delete_gallery_item(item_id:int, _:dict=Depends(admin)):
+    c=conn(); row=c.execute("SELECT filename FROM gallery WHERE id=?",(item_id,)).fetchone()
+    if not row: c.close(); raise HTTPException(404,"Gallery item not found")
+    c.execute("DELETE FROM gallery WHERE id=?",(item_id,)); c.commit(); c.close()
+    path=UPLOADS/os.path.basename(row['filename'])
+    if path.exists(): path.unlink()
+    return {"ok":True}
