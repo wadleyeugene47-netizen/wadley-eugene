@@ -1,147 +1,142 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, Mail, Menu, X, Code2, Car, Gamepad2, MapPin, UserRound, BriefcaseBusiness, Heart } from 'lucide-react'
-import './App.css'
+import { useEffect, useState, lazy, Suspense } from 'react'
+import { motion } from 'framer-motion'
+import { ArrowRight, Mail, Menu, X, Code2, MapPin, UserRound, Gamepad2, Car } from 'lucide-react'
+const World = lazy(() => import('./World'))
+import './Gaming.css'
 
-const skills = ['Python', 'HTML', 'CSS', 'Software Development', 'Problem Solving']
+const API = 'https://wadley-eugene-api.onrender.com'
+const GITHUB = 'https://github.com/wadleyeugene47-netizen'
+
+type Repo = { name:string; html_url:string; description:string|null; homepage:string|null; language:string|null; stargazers_count:number; forks_count:number }
+type GalleryItem = { id:number; title:string; caption:string; filename:string; category:string }
+
+const skills = [
+  { name:'Python', icon:Code2, detail:'Scripting, automation, and backend fundamentals.' },
+  { name:'HTML', icon:Code2, detail:'Semantic pages and accessible document structure.' },
+  { name:'CSS', icon:Code2, detail:'Responsive layouts and modern visual systems.' },
+  { name:'Flask', icon:Code2, detail:'Python web applications and API foundations.' },
+  { name:'Software Development', icon:Code2, detail:'Problem-solving and learning through code.' },
+]
+
 const gallery = [
-  { title: 'Lifestyle', icon: UserRound, caption: 'The moments that make up everyday life.' },
-  { title: 'Cars & Automobiles', icon: Car, caption: 'Automotive design, culture, and inspiration.' },
-  { title: 'Gaming', icon: Gamepad2, caption: 'Games, strategy, and memorable challenges.' },
-  { title: 'Travel & Adventures', icon: MapPin, caption: 'Places, discoveries, and new perspectives.' },
+  { title:'Lifestyle', icon:UserRound, caption:'Everyday moments and personal experiences.' },
+  { title:'Cars & Automobiles', icon:Car, caption:'Automotive design and culture.' },
+  { title:'Gaming', icon:Gamepad2, caption:'Games, worlds, and memorable challenges.' },
+  { title:'Photography', icon:MapPin, caption:'Places and perspectives worth remembering.' },
 ]
 
 function App() {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-  const [galleryItems, setGalleryItems] = useState<Array<{id:number,title:string,caption:string,filename:string,category:string}>>([])
-  const [adminOpen, setAdminOpen] = useState(false)
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [token, setToken] = useState('')
-  const [uploadTitle, setUploadTitle] = useState('')
-  const [uploadCaption, setUploadCaption] = useState('')
-  const [uploadCategory, setUploadCategory] = useState('Lifestyle')
-  const [uploadFile, setUploadFile] = useState<File | null>(null)
-  const [uploadMessage, setUploadMessage] = useState('')
+  const [menuOpen,setMenuOpen] = useState(false)
+  const [scrolled,setScrolled] = useState(false)
+  const [repos,setRepos] = useState<Repo[]>([])
+  const [profile,setProfile] = useState({followers:0,following:0,public_repos:0,avatar_url:'',bio:''})
+  const [galleryItems,setGalleryItems] = useState<GalleryItem[]>([])
+  const [cursor,setCursor] = useState({x:-100,y:-100})
+  const [adminOpen,setAdminOpen] = useState(false)
+  const [username,setUsername] = useState('')
+  const [password,setPassword] = useState('')
+  const [token,setToken] = useState('')
+  const [uploadTitle,setUploadTitle] = useState('')
+  const [uploadCaption,setUploadCaption] = useState('')
+  const [uploadCategory,setUploadCategory] = useState('Lifestyle')
+  const [uploadFile,setUploadFile] = useState<File|null>(null)
+  const [uploadMessage,setUploadMessage] = useState('')
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24)
-    window.addEventListener('scroll', onScroll)
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+    const scroll=()=>setScrolled(window.scrollY>24)
+    const mouse=(event:MouseEvent)=>setCursor({x:event.clientX,y:event.clientY})
+    window.addEventListener('scroll',scroll); window.addEventListener('mousemove',mouse)
+    fetch('https://api.github.com/users/wadleyeugene47-netizen').then(r=>r.ok?r.json():null).then(data=>data&&setProfile({followers:data.followers,following:data.following,public_repos:data.public_repos,avatar_url:data.avatar_url,bio:data.bio||''})).catch(()=>{})
+    fetch('https://api.github.com/users/wadleyeugene47-netizen/repos?per_page=100&sort=updated').then(r=>r.ok?r.json():[]).then(data=>setRepos(Array.isArray(data)?data:[])).catch(()=>setRepos([]))
+    fetch(`${API}/api/gallery`).then(r=>r.ok?r.json():[]).then(setGalleryItems).catch(()=>setGalleryItems([]))
+    return()=>{window.removeEventListener('scroll',scroll);window.removeEventListener('mousemove',mouse)}
+  },[])
 
-  useEffect(() => {
-    fetch('https://wadley-eugene-api.onrender.com/api/gallery')
-      .then(response => response.ok ? response.json() : [])
-      .then(items => setGalleryItems(items))
-      .catch(() => setGalleryItems([]))
-  }, [])
+  const scrollTo=(id:string)=>{document.getElementById(id)?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}
+  const loginAdmin=async()=>{setUploadMessage('Signing in...');const r=await fetch(`${API}/api/admin/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});if(!r.ok){setUploadMessage('Incorrect credentials');return}const d=await r.json();setToken(d.token);setUploadMessage('Authenticated')}
+  const uploadPicture=async()=>{if(!token){setUploadMessage('Sign in first');return}if(!uploadFile){setUploadMessage('Choose a file');return}const form=new FormData();form.append('file',uploadFile);const params=new URLSearchParams({title:uploadTitle||'Personal media',caption:uploadCaption,category:uploadCategory});const r=await fetch(`${API}/api/admin/gallery?${params}`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form});if(!r.ok){setUploadMessage('Upload failed');return}setUploadMessage('Upload successful');setGalleryItems(await fetch(`${API}/api/gallery`).then(r=>r.json()));setUploadFile(null)}
 
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
-    setMenuOpen(false)
-  }
+  const stars=repos.reduce((total,repo)=>total+repo.stargazers_count,0)
+  const topLanguage=repos.reduce<Record<string,number>>((counts,repo)=>{if(repo.language)counts[repo.language]=(counts[repo.language]||0)+1;return counts},{})
+  const languageNames=Object.entries(topLanguage).sort((a,b)=>b[1]-a[1]).slice(0,5)
 
-  const loginAdmin = async () => {
-    setUploadMessage('Signing in...')
-    const response = await fetch('https://wadley-eugene-api.onrender.com/api/admin/login', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({username,password}),
-    })
-    if (!response.ok) { setUploadMessage('Incorrect administrator credentials.'); return }
-    const data = await response.json(); setToken(data.token); setUploadMessage('Signed in. Choose pictures to upload.')
-  }
-
-  const uploadPicture = async () => {
-    if (!token) { setUploadMessage('Sign in first.'); return }
-    if (!uploadFile) { setUploadMessage('Choose a picture first.'); return }
-    const form = new FormData()
-    form.append('file', uploadFile)
-    const params = new URLSearchParams({title:uploadTitle || 'Personal photo', category:uploadCategory, caption:uploadCaption})
-    const response = await fetch(`https://wadley-eugene-api.onrender.com/api/admin/gallery?${params}`, {
-      method:'POST', headers:{Authorization:`Bearer ${token}`}, body:form,
-    })
-    if (!response.ok) { setUploadMessage('Upload failed.'); return }
-    setUploadMessage('Picture uploaded successfully.')
-    const fresh = await fetch('https://wadley-eugene-api.onrender.com/api/gallery').then(r => r.json())
-    setGalleryItems(fresh); setUploadFile(null); setUploadTitle(''); setUploadCaption('')
-  }
-
-  return (
-    <div className="site-shell">
-      <nav className={scrolled ? 'nav scrolled' : 'nav'}>
-        <button className="brand" onClick={() => scrollTo('home')} aria-label="Back to top"><span>WE</span></button>
-        <div className={menuOpen ? 'nav-links open' : 'nav-links'}>
-          {['Home', 'About', 'Portfolio', 'Life', 'Resume', 'Contact'].map((item) => (
-            <button key={item} onClick={() => scrollTo(item === 'About' ? 'about' : item.toLowerCase())}>{item}</button>
-          ))}
-          <button className="private-link" onClick={() => scrollTo('loans')}>Private Dashboard</button>
+  return(
+    <div className="game-shell">
+      <div className="cursor-glow" style={{left:cursor.x,top:cursor.y}} />
+      <div className="noise" />
+      <nav className={scrolled?'game-nav scrolled':'game-nav'}>
+        <button className="game-brand" onClick={()=>scrollTo('home')}><span>WE</span><small>// SYSTEM ONLINE</small></button>
+        <div className={menuOpen?'game-links open':'game-links'}>
+          {[['Home','home'],['Profile','profile'],['Skills','skills'],['Projects','projects'],['My World','world'],['Gallery','gallery'],['Contact','contact']].map(([label,id])=><button key={id} onClick={()=>scrollTo(id)}>{label}</button>)}
         </div>
-        <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X /> : <Menu />}</button>
+        <button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen?<X/>:<Menu/>}</button>
       </nav>
 
       <main>
-        <section className="hero-section" id="home">
-          <div className="orb orb-one" /><div className="orb orb-two" /><div className="grid-overlay" />
-          <div className="hero-copy reveal">
-            <p className="eyebrow"><span /> Software Developer</p>
-            <h1>Wadley<br /><em>Eugene</em></h1>
-            <p className="hero-lead">Building ideas through code, creativity, and continuous learning.</p>
-            <div className="hero-actions">
-              <button className="primary-button" onClick={() => scrollTo('portfolio')}>Explore my work <ArrowRight size={18} /></button>
-              <button className="text-button" onClick={() => scrollTo('contact')}>Get in touch <span>↗</span></button>
+        <section className="hero-game" id="home">
+          <div className="hero-grid"/><div className="energy-orb orb-a"/><div className="energy-orb orb-b"/>
+          <motion.div className="hero-text" initial={{opacity:0,x:-40}} animate={{opacity:1,x:0}} transition={{duration:1}}>
+            <div className="system-label"><i/> DEVELOPER NODE // 001</div>
+            <h1><span>WADLEY</span><strong>EUGENE</strong></h1>
+            <p className="role"><span>SOFTWARE</span> DEVELOPER</p>
+            <blockquote>“Building digital experiences, one line of code at a time.”</blockquote>
+            <div className="hero-buttons">
+              <button className="neon-button" onClick={()=>scrollTo('projects')}><span>EXPLORE MY WORLD</span><ArrowRight/></button>
+              <a className="circle-button" href={GITHUB} target="_blank" rel="noreferrer" aria-label="Open GitHub"><Code2/></a>
             </div>
+          </motion.div>
+          <motion.div className="world-view" initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:1.2}}>
+            <Suspense fallback={<div className="world-loading"/>}><World/></Suspense><div className="portrait-core"><img src={profile.avatar_url||'https://github.com/wadleyeugene47-netizen.png'} alt="Wadley Eugene"/><span className="scanline"/></div>
+            <div className="hud hud-left"><small>STATUS</small><strong>LEARNING</strong></div><div className="hud hud-right"><small>LEVEL</small><strong>01 // ASPIRING</strong></div>
+          </motion.div>
+          <button className="scroll-rail" onClick={()=>scrollTo('profile')}><span>SCROLL TO INITIALIZE</span><i/></button>
+        </section>
+
+        <section className="game-section profile-section" id="profile">
+          <div className="section-index"><span>01</span><p>PLAYER PROFILE</p></div>
+          <div className="profile-grid"><motion.div className="profile-code" initial={{opacity:0,x:-30}} whileInView={{opacity:1,x:0}} viewport={{once:true}}><div className="code-header"><i/><i/><i/><span>profile.txt</span></div><pre><b>NAME</b> = "Wadley Eugene"{`\n`}<b>CLASS</b> = "Software Developer"{`\n`}<b>PASSION</b> = "Code & Creativity"{`\n`}<b>STATUS</b> = "Always Learning"</pre></motion.div><motion.div className="profile-copy" initial={{opacity:0,y:30}} whileInView={{opacity:1,y:0}} viewport={{once:true}}><p className="kicker">IDENTITY // ABOUT ME</p><h2>I build. I learn.<br/><em>I evolve.</em></h2><p>I’m Wadley Eugene, an aspiring software developer passionate about programming, technology, creativity, automation, and building digital products.</p><p>I enjoy learning new technologies, solving problems, experimenting with code, and turning ideas into real projects.</p></motion.div></div>
+        </section>
+
+        <section className="game-section skills-section" id="skills">
+          <div className="section-index"><span>02</span><p>TECHNOLOGY LOADOUT</p></div>
+          <div className="section-title"><p>ACTIVE MODULES</p><h2>SKILL <em>PROTOCOL</em></h2></div>
+          <div className="skills-grid">{skills.map(({name,icon:Icon,detail},i)=><motion.article className="skill-node" key={name} initial={{opacity:0,y:30}} whileInView={{opacity:1,y:0}} transition={{delay:i*.06}} viewport={{once:true}}><div className="node-top"><span>0{i+1}</span><i/></div><Icon/><h3>{name}</h3><p>{detail}</p><div className="node-bar"><span style={{width:`${[72,68,64,58,55,52,48][i]}%`}}/></div></motion.article>)}</div>
+        </section>
+
+        <section className="game-section projects-section" id="projects">
+          <div className="section-index"><span>03</span><p>ACTIVE MISSIONS</p></div>
+          <div className="section-title"><p>PROJECT ARCHIVE</p><h2>SELECTED <em>MISSIONS</em></h2></div>
+          <div className="mission-grid">
+            <motion.article className="mission-card featured" initial={{opacity:0,x:-30}} whileInView={{opacity:1,x:0}} viewport={{once:true}}><div className="mission-visual"><div className="target-ring"><Code2/></div><span>PYTHON // FLASK</span></div><div className="mission-info"><small>MISSION 001 // PERSONAL PROJECT</small><h3>TreatSpin</h3><p>A Python/Flask project. Repository details are available from GitHub; detailed features and screenshots can be added as the project grows.</p><div className="tag-row"><span>Python</span><span>Flask</span></div><button className="mission-link" onClick={()=>scrollTo('contact')}>VIEW STATUS <ArrowRight/></button></div></motion.article>
+            {repos.filter(r=>r.name.toLowerCase()!=='wadley-eugene').slice(0,3).map((repo,i)=><motion.article className="mission-card repo-card" key={repo.name} initial={{opacity:0,y:30}} whileInView={{opacity:1,y:0}} transition={{delay:i*.08}} viewport={{once:true}}><div className="repo-head"><small>PUBLIC REPOSITORY // 0{i+2}</small><span>{repo.language||'Mixed'}</span></div><h3>{repo.name}</h3><p>{repo.description||'No repository description has been provided.'}</p><div className="repo-stats"><span>★ {repo.stargazers_count}</span><span>⑂ {repo.forks_count}</span></div><a href={repo.html_url} target="_blank" rel="noreferrer">OPEN REPOSITORY <ArrowRight/></a></motion.article>)}
           </div>
-          <div className="hero-visual reveal">
-            <div className="portrait-frame"><div className="portrait-placeholder"><Code2 size={72} /><span>WE</span></div><div className="status-card"><i /> Available for opportunities</div></div>
-          </div>
-          <div className="scroll-cue"><span>SCROLL</span><i /></div>
         </section>
 
-        <section className="section about-section" id="about">
-          <div className="section-label"><span>01</span> About Me</div>
-          <div className="about-grid">
-            <h2>Curious mind.<br /><em>Creator's spirit.</em></h2>
-            <div className="about-copy"><p className="lead">I'm Wadley Eugene, a software developer passionate about technology, programming, creativity, and building things that can make a difference.</p><p>I started learning Python and have experience with basic HTML and CSS. I enjoy solving problems, learning new technologies, and turning ideas into real projects.</p><p>Programming gives me a way to control technology, create opportunities, and bring ideas to life. I am ambitious, creative, honest, reliable, curious, and always learning.</p><button className="text-button" onClick={() => scrollTo('resume')}>Read my journey <ArrowRight size={16} /></button></div>
-          </div>
-          <div className="values-row">{['Ambitious', 'Creative', 'Honest', 'Reliable', 'Curious', 'Always learning'].map((value, i) => <div key={value}><span>0{i + 1}</span>{value}</div>)}</div>
+        <section className="game-section github-section">
+          <div className="section-index"><span>04</span><p>LIVE GITHUB TELEMETRY</p></div>
+          <div className="stats-grid"><article><small>PUBLIC REPOSITORIES</small><strong>{profile.public_repos||repos.length||'—'}</strong></article><article><small>FOLLOWERS</small><strong>{profile.followers}</strong></article><article><small>FOLLOWING</small><strong>{profile.following}</strong></article><article><small>TOTAL STARS</small><strong>{stars}</strong></article></div>
+          <div className="language-panel"><p>TOP LANGUAGES // LIVE</p>{languageNames.length?languageNames.map(([language,count])=><div className="language-row" key={language}><span>{language}</span><div><i style={{width:`${Math.max(12,count*25)}%`}}/></div><b>{count}</b></div>):<p className="fallback">GitHub language data is unavailable right now.</p>}</div>
         </section>
 
-        <section className="section portfolio-section" id="portfolio">
-          <div className="section-label"><span>02</span> Selected Work</div>
-          <div className="section-heading"><h2>Personal <em>projects</em></h2><p>Things I’m building and learning through.</p></div>
-          <div className="project-feature">
-            <div className="project-preview"><div className="code-window"><div className="window-bar"><i /><i /><i /></div><Code2 size={80} /><p>IDEAS → CODE → IMPACT</p></div></div>
-            <div className="project-info"><p className="project-number">01 / Featured</p><h3>TreatSpin</h3><p>A personal software project developed through curiosity, experimentation, and a desire to build something useful and memorable.</p><div className="tech-list"><span>Python</span><span>Web</span><span>In Development</span></div></div>
-          </div>
-          <div className="skills-grid">{skills.map((skill, i) => <div className="skill-card" key={skill}><span>0{i + 1}</span><h3>{skill}</h3><div className="skill-line" /></div>)}</div>
+        <section className="game-section world-section" id="world">
+          <div className="section-index"><span>05</span><p>MY DIGITAL WORLD</p></div>
+          <div className="world-dashboard"><div className="level-panel"><small>CURRENT PERSONAL LEVEL</small><strong>LVL 01</strong><div className="xp"><i/></div><p>LEARNING EXPERIENCE // 48%</p></div><div className="badge-grid"><article><span>◎</span><h3>CURIOUS MIND</h3><p>Personal milestone</p></article><article><span>⌁</span><h3>CODE EXPLORER</h3><p>Personal milestone</p></article><article><span>△</span><h3>WORLD BUILDER</h3><p>Personal milestone</p></article></div></div>
         </section>
 
-        <section className="section life-section" id="life">
-          <div className="section-label"><span>03</span> My Life</div>
-          <div className="section-heading"><h2>Beyond <em>the code</em></h2><p>Interests, moments, and the things that inspire me.</p></div>
-          <div className="gallery-grid">{galleryItems.length ? galleryItems.map((item, i) => <article className={`gallery-card card-${i % 4 + 1}`} key={item.id} style={{backgroundImage:`linear-gradient(180deg,transparent 35%,rgba(9,10,10,.95)),url(https://wadley-eugene-api.onrender.com/api/media/${encodeURIComponent(item.filename)})`,backgroundSize:'cover',backgroundPosition:'center'}}><div className="gallery-meta"><span>{item.category}</span><h3>{item.title}</h3><p>{item.caption}</p></div></article>) : gallery.map(({ title, icon: Icon, caption }, i) => <article className={`gallery-card card-${i + 1}`} key={title}><div className="gallery-icon"><Icon size={42} /></div><div className="gallery-meta"><span>0{i + 1}</span><h3>{title}</h3><p>{caption}</p></div></article>)}</div>
-          <button className="text-button gallery-admin-toggle" onClick={() => setAdminOpen(!adminOpen)}>Private photo uploader <ArrowRight size={16}/></button>
-          {adminOpen && <div className="gallery-admin"><div className="admin-login"><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Administrator username"/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Administrator password"/><button className="primary-button" onClick={loginAdmin}>Sign in</button></div><div className="admin-upload"><input value={uploadTitle} onChange={e=>setUploadTitle(e.target.value)} placeholder="Photo title"/><input value={uploadCaption} onChange={e=>setUploadCaption(e.target.value)} placeholder="Caption"/><select value={uploadCategory} onChange={e=>setUploadCategory(e.target.value)}>{['Lifestyle','Hobbies','Favorite memories','Cars and automobiles','Technology','Travel','Gaming','Photography','Special moments'].map(v=><option key={v}>{v}</option>)}</select><input type="file" accept="image/*,video/*" onChange={e=>setUploadFile(e.target.files?.[0] || null)}/><button className="primary-button" onClick={uploadPicture}>Upload media</button><p>{uploadMessage}</p></div></div>}
+        <section className="game-section gallery-section" id="gallery">
+          <div className="section-index"><span>06</span><p>PERSONAL ARCHIVE</p></div>
+          <div className="section-title"><p>CAPTURED MOMENTS</p><h2>MY <em>WORLD</em></h2></div>
+          <div className="gallery-grid">{galleryItems.length?galleryItems.map((item)=> <article className="gallery-card" key={item.id} style={{backgroundImage:`linear-gradient(180deg,transparent,rgba(5,8,10,.94)),url(${API}/api/media/${encodeURIComponent(item.filename)})`}}><div><small>{item.category}</small><h3>{item.title}</h3><p>{item.caption}</p></div></article>):gallery.map(({title,icon:Icon,caption},i)=><article className="gallery-card" key={title}><div className="gallery-icon"><Icon/></div><div><small>ARCHIVE // 0{i+1}</small><h3>{title}</h3><p>{caption}</p></div></article>)}</div>
+          <button className="text-button gallery-toggle" onClick={()=>setAdminOpen(!adminOpen)}>PRIVATE MEDIA CONTROL <ArrowRight/></button>
+          {adminOpen&&<div className="gallery-admin"><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Administrator username"/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password"/><button onClick={loginAdmin}>AUTHENTICATE</button><input value={uploadTitle} onChange={e=>setUploadTitle(e.target.value)} placeholder="Media title"/><input value={uploadCaption} onChange={e=>setUploadCaption(e.target.value)} placeholder="Caption"/><select value={uploadCategory} onChange={e=>setUploadCategory(e.target.value)}>{['Lifestyle','Hobbies','Favorite memories','Cars and automobiles','Technology','Travel','Gaming','Photography','Special moments'].map(v=><option key={v}>{v}</option>)}</select><input type="file" accept="image/*,video/*" onChange={e=>setUploadFile(e.target.files?.[0]||null)}/><button onClick={uploadPicture}>UPLOAD MEDIA</button><p>{uploadMessage}</p></div>}
         </section>
 
-        <section className="section resume-section" id="resume">
-          <div className="section-label"><span>04</span> Resume</div>
-          <div className="resume-grid"><div><p className="eyebrow">Professional foundation</p><h2>Always growing,<br /><em>always building.</em></h2></div><div className="resume-content"><h3>Skills & Focus</h3>{skills.map(s => <div className="resume-item" key={s}><Code2 size={18}/><span>{s}</span></div>)}</div></div>
-        </section>
-
-        <section className="section loans-section" id="loans">
-          <div className="section-label"><span>05</span> Private Tools</div>
-          <div className="loan-card"><div><BriefcaseBusiness /><p className="eyebrow">Administrator only</p><h2>Loan Agreement<br /><em>Manager</em></h2></div><div><p>Create, review, sign, and track personal loan agreements from a protected dashboard.</p><button className="text-button" onClick={() => window.open('https://wadley-eugene-api.onrender.com/docs', '_blank')}>Open secure dashboard <ArrowRight size={16}/></button></div></div>
-        </section>
-
-        <section className="section contact-section" id="contact">
-          <div className="section-label"><span>06</span> Contact</div>
-          <div className="contact-grid"><div><p className="eyebrow">Let's create something</p><h2>Have an idea?<br /><em>Let's talk.</em></h2></div><div className="contact-panel"><p>I'm always open to learning opportunities, collaborations, and conversations about technology.</p><a className="contact-link" href="mailto:"><Mail size={19}/> Add your professional email <ArrowRight size={18}/></a><a className="contact-link" href="#"><Code2 size={19}/> Add your GitHub <ArrowRight size={18}/></a></div></div>
+        <section className="game-section contact-section" id="contact">
+          <div className="section-index"><span>07</span><p>OPEN COMMUNICATION</p></div>
+          <div className="contact-grid"><motion.div initial={{opacity:0,x:-30}} whileInView={{opacity:1,x:0}} viewport={{once:true}}><p className="kicker">TRANSMISSION CHANNEL</p><h2>START A <em>CONNECTION</em></h2></motion.div><div className="contact-links"><a href="mailto:wadleyeugene43@gmail.com"><Mail/><span><small>EMAIL</small>wadleyeugene43@gmail.com</span><ArrowRight/></a><a href={GITHUB} target="_blank" rel="noreferrer"><Code2/><span><small>GITHUB</small>wadleyeugene47-netizen</span><ArrowRight/></a><a href="https://www.fiverr.com/wadley_eug" target="_blank" rel="noreferrer"><Code2/><span><small>FIVERR</small>wadley_eug</span><ArrowRight/></a></div></div>
         </section>
       </main>
-
-      <footer><button className="brand footer-brand" onClick={() => scrollTo('home')}><span>WE</span></button><p>© {new Date().getFullYear()} Wadley Eugene</p><div><span>Designed with purpose.</span><Heart size={14}/></div></footer>
+      <footer><button className="game-brand" onClick={()=>scrollTo('home')}><span>WE</span></button><p>© {new Date().getFullYear()} WADLEY EUGENE // DIGITAL WORLD</p><button onClick={()=>scrollTo('home')}>RETURN TO TOP ↑</button></footer>
     </div>
   )
 }
