@@ -22,7 +22,10 @@ ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "wadley")
 pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
 app = FastAPI(title="Wadley Eugene Personal Website API")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+allowed_origins = ["http://localhost:5173", "https://wadleyeugene47-netizen.github.io"]
+extra_origins = os.getenv("ALLOWED_ORIGINS", "")
+allowed_origins.extend(origin.strip() for origin in extra_origins.split(",") if origin.strip())
+app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 def conn():
     c = sqlite3.connect(DB)
